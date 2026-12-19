@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+data/platform.db
+data/platform.db-wal
+data/platform.db-shm
+data/*.tmp
+output/*.xlsx
+output/*.xml
+output/*.pdf
+output/*.html
+.idea/
+.vscode/
+.DS_Store

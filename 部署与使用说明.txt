@@ -1,0 +1,174 @@
+券商合规智能体平台 · 部署与使用说明
+====================================================
+版本：1.0.0（2026.12）
+技术栈：Python 3.10+（标准库为主，PDF 依赖 PyMuPDF，Excel 可选 openpyxl）
+形态：单机可运行的多 Agent 合规平台，含 Web 工作台、状态图编排、审计与评测
+
+一、启动方式
+----------------------------------------------------
+方式 1（推荐）：双击 启动.bat
+方式 2：命令行执行
+    cd /d 本目录
+    python run.py
+启动后自动打开 http://127.0.0.1:8848
+常用参数：python run.py --port 9000 --no-browser
+
+首次启动会在 data/ 下生成 platform.db（SQLite），并自动执行：
+  - 过期会话归档（默认 90 天）
+  - 过期审计清理（默认 5 年）
+
+二、目录结构
+----------------------------------------------------
+config.py                 环境变量、阈值、租户、运行期降级开关
+run.py                    启动入口（依赖自检 + 打开浏览器）
+启动.bat                  Windows 一键启动
+app/
+  server.py               HTTP 接入层（路由 / 鉴权 / 限流 / SSE / 静态资源）
+  api.py                  业务 API（会话执行、上传、审计、统计、评测）
+  security.py             租户解析、令牌校验、限流
+  errors.py               统一错误结构
+graph/
+  state.py                共享状态定义与校验
+  engine.py               状态图执行器（节点 / 条件边 / 检查点 / 断点续跑）
+  checkpointer.py         检查点接口（落库到 storage）
+agents/
+  router.py               路由 Agent（四分类 + 置信度）
+  qa.py                   问答 Agent（双路召回 + 依据生成）
+  review.py               审查 Agent（三轨并行 + 汇合 + 核验回退）
+  report.py               报送 Agent（五步流水线 + 四项硬校验）
+  pipeline.py             8 节点状态图装配与收口节点
+tools/
+  retrieval.py            检索层（BM25 + 稠密向量 + 精排；Milvus 适配接口）
+  rules.py                规则引擎与两道质量闸门
+  documents.py            文档解析（PyMuPDF / 文本）与页码定位
+  exporters.py            Excel / XML / PDF 导出
+  llm.py                  vLLM 客户端 + 本地确定性推理引擎
+  reports_data.py         报送模板与业务数据访问（按租户隔离）
+storage/
+  schema.sql              表结构（SQLite / PostgreSQL 同构）
+  repository.py           会话 / 步骤 / 记忆 / 报送 / 审计 / 上传仓储
+evaluation/
+  dataset.py              可复现评测集（审查盲测 + 检索用例）
+  metrics.py              召回 / 精确率 / 命中率 / MRR
+  runner.py               评测与消融执行，结果写入 data/eval_result.json
+web/                      工作台前端（原生 JS，无外部 CDN）
+data/                     法规库、FAQ、样例材料、报送数据、评测结果
+output/                   导出文件（xlsx / xml / pdf）
+tests/                    单元测试（30 条）
+部署与使用说明.txt        本文件
+
+三、功能入口
+----------------------------------------------------
+工作台 → 合规咨询：RAG 问答，输出结论、条款依据、出处、置信度、节点链路；
+             检索超时降级 FAQ、推理失败降级抽取式答案，均显式标注。
+工作台 → 文档审查：选择内置样例或上传 PDF/TXT，三轨并行审查后输出
+             综合评分、六维评分、五条诊断、页码、法规依据、核验与回退记录。
+工作台 → 监管报送：选择类型与数据版本，五步流水线生成草稿并做四项硬校验；
+             通过后导出 Excel / XML / PDF，失败则中断退回且不生成文件。
+会话审计：按租户、意图、状态、关键词检索会话；可查看逐节点快照与审计事件。
+系统架构：8 节点流程、4 个 Agent、工具分层、存储对象、降级策略、替换关系。
+效果评测：本地运行审查召回/精确率、检索命中率/MRR 与消融对比。
+运行设置：降级压测开关（检索超时 / 推理不可用 / 单轨故障 / 强制核验不通过）。
+
+四、接入真实模型（vLLM）
+----------------------------------------------------
+1) 部署 OpenAI 兼容推理服务（示例）：
+   python -m vllm.entrypoints.openai.api_server \
+     --model Qwen/Qwen2.5-7B-Instruct --served-model-name Qwen2.5-7B-Instruct \
+     --port 8001 --api-key EMPTY
+2) 启动平台时设置环境变量（PowerShell）：
+   $env:LLM_BASE_URL="http://127.0.0.1:8001"
+   $env:LLM_MODEL="Qwen2.5-7B-Instruct"
+   $env:LLM_API_KEY="EMPTY"
+   python run.py
+3) 多实例：LLM_INSTANCES="http://ip1:8001,http://ip2:8001"
+   实例连续 3 次健康检查失败自动摘除；调用失败会降级并记录。
+未配置 LLM_BASE_URL 时使用“本地确定性推理引擎”，保证无 GPU 环境也能跑通全链路。
+
+五、切换 PostgreSQL（生产）
+----------------------------------------------------
+默认 SQLite 表结构与 PostgreSQL 同构。安装 psycopg2 后设置：
+    $env:COMPLIANCE_PG_DSN="host=127.0.0.1 port=5432 dbname=compliance user=compliance password=******"
+重启即自动建表并切换，业务代码无需改动。
+
+六、其他环境变量
+----------------------------------------------------
+COMPLIANCE_PORT            监听端口，默认 8848
+COMPLIANCE_AUTH_TOKEN      设置后 /api 需携带 X-Auth-Token 或 Bearer Token
+COMPLIANCE_RATE_LIMIT      每 IP 每分钟请求上限，默认 300
+LLM_TIMEOUT                推理超时秒数，默认 60
+RETRIEVAL_TIMEOUT          检索超时秒数，默认 3（超时转 FAQ）
+RETRIEVAL_TOP_K            召回条数，默认 5
+REVIEW_TRACK_TIMEOUT       单轨超时秒数，默认 120
+GATE_MAX_RETRY             核验回退次数，默认 2
+SESSION_ARCHIVE_DAYS       会话归档天数，默认 90
+AUDIT_RETAIN_YEARS         审计留存年数，默认 5
+VECTOR_BACKEND             检索后端：local（默认）/ milvus
+MILVUS_HOST / MILVUS_PORT / MILVUS_COLLECTION   Milvus 连接参数
+EMBED_BASE_URL / EMBED_MODEL                    embedding 服务与模型
+
+七、数据来源与口径
+----------------------------------------------------
+1) 法规库 data/regulations.json：
+   条文取自中国人大网、中国政府网国务院公报、中国证监会、中国证券业协会、
+   上海证券交易所公开渠道，每条包含 reg_id、条款号、版本状态、生效日期、
+   replaced_by 与 source_url；失效条款保留，用于“引用时效”交叉验证。
+2) 审查样例 data/docs.json：
+   依据公开披露文件结构与表述编排的脱敏材料，发行主体与交易对手均为虚构；
+   不含真实企业未公开信息。
+3) 报送数据 data/reports.json：
+   真实报送数据无法公开获取，按交易所 / 反洗钱 / 巨潮模板构造脱敏样例，
+   机构名称与报送对象取自公开信息，交易与数量为虚构。
+4) 评测集 evaluation/dataset.py：
+   确定性种子生成，含植入问题、干净样本、困难负样本与 2 条能力边界样本。
+
+八、验证方式
+----------------------------------------------------
+单元测试（30 条，全部通过）：
+    cd /d 本目录
+    python -m unittest discover -s tests -t . -v
+覆盖：状态图链路、闸门回退、单轨降级、多轮记忆、租户隔离、断点续跑、
+      规则判定、检索召回与超时、报送校验、三格式导出、HTTP/SSE 接口。
+
+评测（页面或接口）：
+    POST /api/eval/run  {"seed": 42}
+    当前基线（seed=42，32 份合成材料 / 12 条检索问题）：
+      审查召回 94.3%，精确 100%；关键词基线召回 88.6%，精确 22.1%
+      检索命中率@5 91.7%，MRR 0.875
+    评测为回归与消融用途，不代表线上全量效果。
+
+九、生产替换清单
+----------------------------------------------------
+编排      StateGraph 执行器        → langgraph StateGraph + PostgreSQL Checkpointer
+推理      vLLM 客户端 / 本地引擎    → vLLM + Qwen2.5-7B-Instruct 多实例
+检索      BM25 + 哈希向量 + 精排    → Milvus + BGE-M3 双路召回 + BGE-Reranker
+存储      SQLite                   → PostgreSQL（COMPLIANCE_PG_DSN）
+缓存      data/faq.json            → Redis（FAQ 缓存、限流、会话锁）
+接入      标准库 HTTPServer        → FastAPI + Uvicorn / API 网关
+鉴权      令牌 + 进程内限流         → 统一身份认证、租户级 RBAC、WAF
+文件      本地 output/             → 对象存储 + 签名下载链接
+
+十、能力边界与注意事项
+----------------------------------------------------
+1) 扫描件 PDF 依赖 OCR：当前 PyMuPDF 只抽取文本层，低质量页会打标并提示人工复核；
+   生产接入 PaddleOCR 后按同一 page 结构返回即可。
+2) 本地检索为轻量实现（21 条节选条款，含 1 条已废止条款用于引用时效校验），
+   适合联调与演示；正式知识库请切 Milvus + BGE-M3。
+3) 本地推理引擎为确定性规则化生成，用于无 GPU 环境验证链路；正式答询请接 vLLM。
+4) PDF 导出依赖 PyMuPDF，缺失时会抛出明确错误；未安装 openpyxl 时使用内置
+   OOXML 写入器导出 xlsx（无样式）。
+5) 样例材料中的问题均为刻意植入，仅用于验证审查能力；不得作为真实披露文件使用。
+6) 平台输出为辅助意见，对外披露或报送前须经合规负责人复核。
+
+十一、常见问题
+----------------------------------------------------
+Q：端口被占用？
+A：python run.py --port 9000
+Q：页面打开空白？
+A：确认服务日志无报错；访问 http://127.0.0.1:8848/api/health 应返回 JSON。
+Q：上传 PDF 失败？
+A：检查是否安装 PyMuPDF（pip install pymupdf）；扫描件请先 OCR 或上传文本。
+Q：想看降级效果？
+A：在“运行设置”中打开检索超时、推理不可用或单轨故障，再执行对应业务。
+Q：如何清空会话与审计？
+A：停止服务后删除 data/platform.db，重启自动重建。

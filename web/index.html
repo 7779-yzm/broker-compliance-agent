@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>券商合规智能体平台</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">合</div>
+        <div>
+          <div class="brand-title">合规智能体平台</div>
+          <div class="brand-sub">Compliance Agent</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="workbench">
+          <span class="nav-icon">01</span><span>工作台</span>
+        </button>
+        <button class="nav-item" data-view="audit">
+          <span class="nav-icon">02</span><span>会话审计</span>
+        </button>
+        <button class="nav-item" data-view="architecture">
+          <span class="nav-icon">03</span><span>系统架构</span>
+        </button>
+        <button class="nav-item" data-view="evaluation">
+          <span class="nav-icon">04</span><span>效果评测</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">05</span><span>运行设置</span>
+        </button>
+      </nav>
+      <div class="tenant-card">
+        <label class="field-label">当前租户</label>
+        <select id="tenantSelect" class="select"></select>
+        <div class="tenant-meta" id="tenantMeta">数据按租户隔离</div>
+      </div>
+      <div class="sidebar-foot">
+        <div id="versionText">v1.0.0</div>
+        <div class="muted">内部合规工具 · 不可对外</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">工作台</h1>
+          <p id="pageSubtitle" class="subtitle">合规咨询、文档审查与监管报送的统一入口</p>
+        </div>
+        <div class="status-group" id="statusGroup">
+          <span class="status-chip" id="chipStorage">存储 ·</span>
+          <span class="status-chip" id="chipLLM">推理 ·</span>
+          <span class="status-chip" id="chipRetrieval">检索 ·</span>
+          <button class="ghost-btn" id="refreshBtn">刷新状态</button>
+        </div>
+      </header>
+
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="modalTitle">详情</h3>
+        <button class="icon-btn" id="modalClose">关闭</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

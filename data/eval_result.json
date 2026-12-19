@@ -1,0 +1,138 @@
+{
+  "generated_at": "2026-12-19 11:50:37",
+  "seed": 42,
+  "review": {
+    "dataset_size": 32,
+    "with_issues": 24,
+    "clean_docs": 8,
+    "gold_total": 35,
+    "matched": 33,
+    "detected": 33,
+    "recall": 0.9429,
+    "precision": 1.0,
+    "avg_ms": 0.18,
+    "by_type": [
+      {
+        "type": "交易对手命中反洗钱监控名单",
+        "gold": 7,
+        "matched": 7,
+        "recall": 1.0
+      },
+      {
+        "type": "引用非现行有效法规条款",
+        "gold": 7,
+        "matched": 7,
+        "recall": 1.0
+      },
+      {
+        "type": "关联交易审议与披露程序缺失",
+        "gold": 6,
+        "matched": 6,
+        "recall": 1.0
+      },
+      {
+        "type": "财务数据勾稽不一致",
+        "gold": 6,
+        "matched": 6,
+        "recall": 1.0
+      },
+      {
+        "type": "信息披露必备要素缺失",
+        "gold": 5,
+        "matched": 5,
+        "recall": 1.0
+      },
+      {
+        "type": "风险揭示缺少定量分析",
+        "gold": 4,
+        "matched": 2,
+        "recall": 0.5
+      }
+    ],
+    "baseline": {
+      "name": "纯关键词匹配",
+      "matched": 31,
+      "detected": 160,
+      "recall": 0.8857,
+      "precision": 0.1938
+    },
+    "ablation": [
+      {
+        "name": "完整（规则 + 模型评分 + 交叉验证）",
+        "recall": 0.9429,
+        "precision": 1.0
+      },
+      {
+        "name": "关闭模型评分轨 B",
+        "recall": 0.8857,
+        "precision": 1.0
+      },
+      {
+        "name": "关闭规则轨 A",
+        "recall": 0.2571,
+        "precision": 1.0
+      },
+      {
+        "name": "仅交叉验证 C",
+        "recall": 0.2,
+        "precision": 1.0
+      }
+    ]
+  },
+  "retrieval": {
+    "dataset_size": 12,
+    "k": 5,
+    "hit_rate": 0.9167,
+    "coverage": 0.875,
+    "mrr": 0.875,
+    "avg_ms": 33.47,
+    "ablation": [
+      {
+        "name": "完整（双路 + 精排）",
+        "hit_rate": 0.9167,
+        "coverage": 0.875,
+        "mrr": 0.875,
+        "avg_ms": 33.47
+      },
+      {
+        "name": "关闭稀疏召回",
+        "hit_rate": 0.8333,
+        "coverage": 0.75,
+        "mrr": 0.7708,
+        "avg_ms": 33.12
+      },
+      {
+        "name": "关闭稠密召回",
+        "hit_rate": 0.9167,
+        "coverage": 0.875,
+        "mrr": 0.9167,
+        "avg_ms": 1.58
+      },
+      {
+        "name": "关闭精排",
+        "hit_rate": 0.9167,
+        "coverage": 0.875,
+        "mrr": 0.875,
+        "avg_ms": 33.86
+      }
+    ]
+  },
+  "corpus": {
+    "backend": "local-hybrid",
+    "clause_count": 21,
+    "doc_count": 10,
+    "status_distribution": {
+      "现行有效": 20,
+      "已废止": 1
+    },
+    "avg_text_length": 139,
+    "vector_dim": 512
+  },
+  "notes": [
+    "审查集为确定性合成样本（问题类型 + 页码金标），含 8 条无问题样本（其中 5 条为困难负样本）。",
+    "其中 2 条为语义能力边界样本：需要更强的模型理解，当前规则 + 本地引擎未覆盖，因此召回率未达 100%。",
+    "召回率分母为金标问题总数；精确率分子为命中的金标问题数、分母为系统输出问题数。",
+    "检索集为 12 条口语化业务问题，金标为应命中的现行有效条款。",
+    "本结果用于回归与消融对比，不代表线上全量效果。"
+  ]
+}
